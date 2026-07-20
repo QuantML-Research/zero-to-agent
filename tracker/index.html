@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent 开发学习仪表盘</title>
+<style>
+  :root {
+    --bg: #faf6ef;
+    --bg-card: #fffdf8;
+    --ink: #3d3429;
+    --ink-soft: #7a6f60;
+    --accent: #b5613f;        /* 陶土橙 */
+    --accent-soft: #e8c8b4;
+    --sage: #7d8b6a;          /* 灰绿 */
+    --sage-soft: #dde3d2;
+    --sand: #efe7d8;          /* 沙色 */
+    --line: #e5dccb;
+    --gold: #c19a5b;
+    --radius: 14px;
+    --shadow: 0 2px 10px rgba(96, 74, 48, 0.07);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.7;
+    padding: 48px 20px 80px;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; }
+
+  header.hero { text-align: center; margin-bottom: 44px; }
+  header.hero .kicker {
+    display: inline-block;
+    font-size: 13px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    border: 1px solid var(--accent-soft);
+    border-radius: 999px;
+    padding: 4px 16px;
+    margin-bottom: 16px;
+    background: var(--bg-card);
+  }
+  header.hero h1 { font-size: 34px; font-weight: 700; letter-spacing: 1px; }
+  header.hero p.sub { color: var(--ink-soft); margin-top: 10px; font-size: 15px; }
+
+  /* 总进度 */
+  .progress-panel {
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 26px 30px;
+    margin-bottom: 40px;
+  }
+  .progress-head {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 12px;
+  }
+  .progress-head .label { font-weight: 600; font-size: 16px; }
+  .progress-head .pct { font-size: 26px; font-weight: 700; color: var(--accent); }
+  .bar {
+    height: 14px; background: var(--sand); border-radius: 999px; overflow: hidden;
+  }
+  .bar > .fill {
+    height: 100%; width: 0%;
+    background: var(--accent);
+    border-radius: 999px;
+    transition: width .4s ease;
+  }
+  .progress-meta {
+    margin-top: 12px; font-size: 13px; color: var(--ink-soft);
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+  }
+  .btn-reset {
+    border: 1px solid var(--line); background: transparent; color: var(--ink-soft);
+    border-radius: 8px; padding: 3px 12px; font-size: 12px; cursor: pointer;
+  }
+  .btn-reset:hover { color: var(--accent); border-color: var(--accent-soft); }
+
+  h2.section {
+    font-size: 21px; margin: 44px 0 20px;
+    padding-left: 12px; border-left: 4px solid var(--accent);
+  }
+
+  /* 模块卡片 */
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 22px 24px;
+    display: flex; flex-direction: column; gap: 12px;
+    transition: transform .15s ease;
+  }
+  .card:hover { transform: translateY(-2px); }
+  .card.done { border-color: var(--sage); background: #fbfdf6; }
+  .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .card-top .num {
+    font-size: 12px; color: var(--gold); font-weight: 700; letter-spacing: 2px;
+  }
+  .card h3 { font-size: 17px; }
+  .badge-time {
+    flex-shrink: 0;
+    font-size: 12px; color: var(--sage);
+    background: var(--sage-soft); border-radius: 999px; padding: 2px 10px;
+    white-space: nowrap;
+  }
+  .points { list-style: none; display: flex; flex-direction: column; gap: 7px; }
+  .points li {
+    display: flex; align-items: flex-start; gap: 9px; font-size: 14px;
+    color: var(--ink-soft); cursor: pointer; user-select: none;
+  }
+  .points li input {
+    margin-top: 5px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0;
+  }
+  .points li.checked span { text-decoration: line-through; opacity: .55; }
+  .mini-bar { height: 6px; background: var(--sand); border-radius: 999px; overflow: hidden; }
+  .mini-bar > div { height: 100%; background: var(--sage); width: 0%; transition: width .3s ease; }
+  .card-foot { font-size: 12px; color: var(--ink-soft); display: flex; justify-content: space-between; }
+
+  /* 自测题 */
+  .quiz-intro { color: var(--ink-soft); font-size: 14px; margin-bottom: 18px; }
+  .q {
+    background: var(--bg-card); border: 1px solid var(--line);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 18px 22px; margin-bottom: 14px;
+  }
+  .q .q-title { font-size: 15px; font-weight: 600; margin-bottom: 10px; }
+  .q .q-title .qn { color: var(--gold); margin-right: 6px; }
+  .opts { display: flex; flex-direction: column; gap: 6px; }
+  .opts label {
+    display: flex; gap: 8px; align-items: flex-start; font-size: 14px;
+    color: var(--ink-soft); cursor: pointer; padding: 5px 8px; border-radius: 8px;
+  }
+  .opts label:hover { background: var(--sand); }
+  .opts input { margin-top: 4px; accent-color: var(--accent); }
+  .q.correct { border-color: var(--sage); }
+  .q.wrong { border-color: #c88a7a; }
+  .q .verdict { font-size: 13px; margin-top: 8px; display: none; }
+  .q.correct .verdict { display: block; color: var(--sage); }
+  .q.wrong .verdict { display: block; color: #b5613f; }
+  .quiz-actions { display: flex; gap: 12px; margin: 24px 0 12px; }
+  .btn {
+    border: none; border-radius: 10px; padding: 11px 26px; font-size: 15px;
+    cursor: pointer; font-weight: 600;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { opacity: .92; }
+  .btn-ghost { background: transparent; border: 1px solid var(--line); color: var(--ink-soft); }
+  .score-line { font-size: 16px; font-weight: 600; color: var(--sage); min-height: 26px; }
+
+  footer {
+    margin-top: 60px; text-align: center; color: var(--ink-soft); font-size: 13px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <span class="kicker">AI AGENT 系统学习</span>
+    <h1>Agent 开发学习仪表盘</h1>
+    <p class="sub">10 个模块 · 从 Agent 导论到实战项目 · 进度自动保存在本地浏览器</p>
+  </header>
+
+  <section class="progress-panel">
+    <div class="progress-head">
+      <span class="label">总学习进度</span>
+      <span class="pct" id="totalPct">0%</span>
+    </div>
+    <div class="bar"><div class="fill" id="totalBar"></div></div>
+    <div class="progress-meta">
+      <span id="totalDetail">已完成 0 / 0 个学习要点</span>
+      <span id="totalHours">总时长约 0 小时</span>
+      <button class="btn-reset" id="btnReset">清空全部进度</button>
+    </div>
+  </section>
+
+  <h2 class="section">学习模块</h2>
+  <div class="grid" id="moduleGrid"></div>
+
+  <h2 class="section">自测题（20 题）</h2>
+  <p class="quiz-intro">覆盖 10 个模块的核心概念，每题只有一个正确答案。作答后点击「提交判分」，答对 16 题以上即可自信进入实战。</p>
+  <div id="quizList"></div>
+  <div class="quiz-actions">
+    <button class="btn btn-primary" id="btnGrade">提交判分</button>
+    <button class="btn btn-ghost" id="btnQuizReset">重新作答</button>
+  </div>
+  <div class="score-line" id="scoreLine"></div>
+
+  <footer>Agent 开发学习教程 · 配套进度追踪工具 · 数据仅存储于本机 localStorage</footer>
+</div>
+
+<script>
+/* ================= 数据：10 个学习模块 ================= */
+const MODULES = [
+  {
+    id: "m01", num: "01", title: "Agent 导论", hours: 2,
+    points: [
+      "理解 Agent 的定义：感知—决策—行动的循环",
+      "区分 Chatbot、Copilot 与自主 Agent 的边界",
+      "掌握 Agent 的核心组件：LLM、工具、记忆、规划",
+      "了解典型应用场景与能力边界",
+    ],
+  },
+  {
+    id: "m02", num: "02", title: "LLM 基础与 Prompt 工程", hours: 3,
+    points: [
+      "理解 Token、上下文窗口与温度等采样参数",
+      "掌握 System / User / Assistant 消息结构",
+      "会用 Few-shot 与 Chain-of-Thought 提示技巧",
+      "能写出结构化的输出约束 Prompt（JSON Schema）",
+    ],
+  },
+  {
+    id: "m03", num: "03", title: "工具调用 Function Calling", hours: 3,
+    points: [
+      "理解 Function Calling 的协议：schema 声明与参数解析",
+      "能实现一个本地 mock 的工具注册与分发器",
+      "掌握工具结果回填与多轮调用循环",
+      "处理工具调用失败与参数校验",
+    ],
+  },
+  {
+    id: "m04", num: "04", title: "推理与规划模式", hours: 4,
+    points: [
+      "实现 ReAct（Reason + Act）循环",
+      "理解 Plan-and-Execute 与 ReAct 的取舍",
+      "了解 Tree-of-Thought 与自我反思（Reflexion）",
+      "能为任务选择合适的推理模式",
+    ],
+  },
+  {
+    id: "m05", num: "05", title: "记忆系统与 RAG", hours: 4,
+    points: [
+      "区分短期记忆（对话历史）与长期记忆（向量库）",
+      "理解 Embedding 与语义检索的基本原理",
+      "实现一个基于本地规则的简易 RAG 流程",
+      "掌握检索结果的重排与上下文压缩",
+    ],
+  },
+  {
+    id: "m06", num: "06", title: "MCP 协议与外部集成", hours: 3,
+    points: [
+      "理解 MCP（Model Context Protocol）的客户端/服务端架构",
+      "掌握 Tools、Resources、Prompts 三类原语",
+      "会用 MCP 把本地工具暴露给任意 Agent",
+      "了解 MCP 与 Function Calling 的关系",
+    ],
+  },
+  {
+    id: "m07", num: "07", title: "多智能体系统", hours: 4,
+    points: [
+      "理解 Orchestrator-Worker 与对等协作两种拓扑",
+      "掌握 Agent 间消息传递与上下文隔离",
+      "会设计角色分工与任务拆解策略",
+      "了解多 Agent 系统的并发与一致性问题",
+    ],
+  },
+  {
+    id: "m08", num: "08", title: "评测、调试与可观测性", hours: 3,
+    points: [
+      "为 Agent 建立可复现的评测集（Eval Set）",
+      "掌握 Trace / Span 级别的链路追踪",
+      "会用日志回放定位失败步骤",
+      "理解准确率、成本、延迟的三角权衡",
+    ],
+  },
+  {
+    id: "m09", num: "09", title: "安全与生产化", hours: 3,
+    points: [
+      "识别 Prompt Injection 与工具滥用风险",
+      "为敏感工具加确认与权限边界",
+      "掌握密钥管理与数据最小化原则",
+      "设计限流、超时与降级策略",
+    ],
+  },
+  {
+    id: "m10", num: "10", title: "实战项目", hours: 6,
+    points: [
+      "综合运用前 9 个模块完成端到端 Agent",
+      "实现工具调用 + 记忆 + 规划的完整闭环",
+      "为项目编写评测并迭代优化",
+      "完成部署与使用文档",
+    ],
+  },
+];
+
+/* ================= 数据：20 道自测题（每模块 2 题） ================= */
+const QUIZ = [
+  { q: "Agent 与普通 Chatbot 最本质的区别是什么？", opts: ["回答速度更快", "能在循环中自主决策并调用工具行动", "使用更大的模型", "支持多轮对话"], a: 1 },
+  { q: "一个 Agent 系统的核心组件通常不包括以下哪项？", opts: ["LLM 推理核心", "工具集", "记忆系统", "图像渲染引擎"], a: 3 },
+  { q: "LLM 的「温度（temperature）」参数主要控制什么？", opts: ["响应的最大长度", "输出的随机性程度", "API 调用频率", "上下文窗口大小"], a: 1 },
+  { q: "Chain-of-Thought 提示的核心做法是？", opts: ["让模型先输出推理过程再给答案", "一次性给 10 个示例", "把问题翻译成英文", "提高温度参数"], a: 0 },
+  { q: "Function Calling 中，schema 的作用是？", opts: ["加密 API 密钥", "声明工具名称、参数类型与说明，供模型生成合法调用", "压缩对话历史", "提升模型推理速度"], a: 1 },
+  { q: "工具执行完毕后，结果应该如何处理？", opts: ["直接展示给用户并结束", "作为新消息回填给模型，继续推理循环", "丢弃不用", "存入本地文件即可"], a: 1 },
+  { q: "ReAct 模式的核心交替步骤是？", opts: ["阅读与写作", "推理（Reason）与行动（Act）", "训练与测试", "编码与解码"], a: 1 },
+  { q: "相比 ReAct，Plan-and-Execute 模式更适合什么场景？", opts: ["需要一次性闲聊", "步骤可预先规划、中途少变的复杂任务", "完全不需要工具的任务", "单轮问答"], a: 1 },
+  { q: "RAG 中 Embedding 的作用是？", opts: ["压缩图片", "把文本映射为向量以支持语义相似度检索", "加密用户数据", "加速模型推理"], a: 1 },
+  { q: "Agent 的「短期记忆」通常指什么？", opts: ["向量数据库", "当前会话的对话历史/上下文", "硬盘缓存", "模型权重"], a: 1 },
+  { q: "MCP 协议定义的三类原语不包括？", opts: ["Tools", "Resources", "Prompts", "Weights"], a: 3 },
+  { q: "MCP 的架构模式是？", opts: ["点对点广播", "客户端—服务端", "区块链共识", "单向推送"], a: 1 },
+  { q: "Orchestrator-Worker 拓扑中，Orchestrator 的职责是？", opts: ["亲自完成所有子任务", "拆解任务、分派给 Worker、整合结果", "只负责写文档", "存储所有对话历史"], a: 1 },
+  { q: "多 Agent 协作时，上下文隔离的主要目的是？", opts: ["节省电费", "防止子任务上下文互相污染、控制 Token 成本", "让系统更神秘", "方便删除数据"], a: 1 },
+  { q: "评测 Agent 的第一步通常是？", opts: ["直接上线观察", "构建可复现的评测集与明确的成功标准", "购买更贵的模型", "增加更多工具"], a: 1 },
+  { q: "Trace/Span 链路追踪主要用来？", opts: ["美化日志颜色", "还原每一步推理与工具调用的耗时与输入输出", "压缩存储空间", "自动生成文档"], a: 1 },
+  { q: "Prompt Injection 攻击指的是？", opts: ["给模型打补丁", "恶意输入诱导 Agent 忽略原指令、泄露数据或滥用工具", "提高 Prompt 质量", "注入更多示例"], a: 1 },
+  { q: "对「删除文件」这类敏感工具，合理的生产化做法是？", opts: ["完全放开自动执行", "加入人工确认与权限校验", "隐藏工具名", "把工具改名"], a: 1 },
+  { q: "实战项目中，端到端 Agent 闭环通常指？", opts: ["只写前端页面", "目标理解 → 规划 → 工具执行 → 记忆更新 → 结果输出的完整循环", "只调用一次 LLM", "只做数据标注"], a: 1 },
+  { q: "项目迭代优化的可靠依据是？", opts: ["凭感觉调整 Prompt", "用评测集量化对比每次改动的效果", "换一个更流行的框架", "增加注释数量"], a: 1 },
+];
+
+/* ================= 渲染：模块卡片 ================= */
+const LS_KEY = "agent-tracker-v1";
+let state = loadState();
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) { /* 忽略损坏数据 */ }
+  return { checks: {}, quizBest: null };
+}
+function saveState() {
+  localStorage.setItem(LS_KEY, JSON.stringify(state));
+}
+
+const grid = document.getElementById("moduleGrid");
+const totalHours = MODULES.reduce((s, m) => s + m.hours, 0);
+const totalPoints = MODULES.reduce((s, m) => s + m.points.length, 0);
+
+MODULES.forEach((m) => {
+  if (!state.checks[m.id]) state.checks[m.id] = m.points.map(() => false);
+  const card = document.createElement("div");
+  card.className = "card";
+  card.id = "card-" + m.id;
+  card.innerHTML = `
+    <div class="card-top">
+      <div>
+        <div class="num">MODULE ${m.num}</div>
+        <h3>${m.title}</h3>
+      </div>
+      <span class="badge-time">约 ${m.hours} 小时</span>
+    </div>
+    <ul class="points">
+      ${m.points.map((p, i) => `
+        <li data-mid="${m.id}" data-idx="${i}">
+          <input type="checkbox" id="cb-${m.id}-${i}" ${state.checks[m.id][i] ? "checked" : ""}>
+          <span>${p}</span>
+        </li>`).join("")}
+    </ul>
+    <div class="mini-bar"><div id="mb-${m.id}"></div></div>
+    <div class="card-foot">
+      <span id="mf-${m.id}">0 / ${m.points.length} 要点</span>
+      <span id="ms-${m.id}"></span>
+    </div>`;
+  grid.appendChild(card);
+});
+
+document.querySelectorAll(".points li").forEach((li) => {
+  li.addEventListener("click", (e) => {
+    if (e.target.tagName === "INPUT") return; // 让 checkbox 原生行为触发 change
+    const cb = li.querySelector("input");
+    cb.checked = !cb.checked;
+    cb.dispatchEvent(new Event("change"));
+  });
+});
+document.querySelectorAll(".points input").forEach((cb) => {
+  cb.addEventListener("change", () => {
+    const li = cb.closest("li");
+    const mid = li.dataset.mid, idx = +li.dataset.idx;
+    state.checks[mid][idx] = cb.checked;
+    saveState();
+    refresh();
+  });
+});
+
+function refresh() {
+  let done = 0;
+  MODULES.forEach((m) => {
+    const arr = state.checks[m.id];
+    const d = arr.filter(Boolean).length;
+    done += d;
+    const pct = Math.round((d / arr.length) * 100);
+    document.getElementById("mb-" + m.id).style.width = pct + "%";
+    document.getElementById("mf-" + m.id).textContent = `${d} / ${arr.length} 要点`;
+    document.getElementById("ms-" + m.id).textContent = pct === 100 ? "✓ 已完成" : "";
+    document.getElementById("card-" + m.id).classList.toggle("done", pct === 100);
+    // 划线样式
+    document.querySelectorAll(`li[data-mid="${m.id}"]`).forEach((li) => {
+      li.classList.toggle("checked", arr[+li.dataset.idx]);
+    });
+  });
+  const totalPct = Math.round((done / totalPoints) * 100);
+  document.getElementById("totalBar").style.width = totalPct + "%";
+  document.getElementById("totalPct").textContent = totalPct + "%";
+  document.getElementById("totalDetail").textContent = `已完成 ${done} / ${totalPoints} 个学习要点`;
+  document.getElementById("totalHours").textContent = `总时长约 ${totalHours} 小时`;
+}
+
+document.getElementById("btnReset").addEventListener("click", () => {
+  if (!confirm("确定要清空全部学习进度吗？")) return;
+  state.checks = {};
+  MODULES.forEach((m) => { state.checks[m.id] = m.points.map(() => false); });
+  document.querySelectorAll(".points input").forEach((cb) => { cb.checked = false; });
+  saveState();
+  refresh();
+});
+
+/* ================= 渲染：自测题 ================= */
+const quizList = document.getElementById("quizList");
+QUIZ.forEach((item, qi) => {
+  const div = document.createElement("div");
+  div.className = "q";
+  div.id = "q-" + qi;
+  div.innerHTML = `
+    <div class="q-title"><span class="qn">Q${qi + 1}.</span>${item.q}</div>
+    <div class="opts">
+      ${item.opts.map((o, oi) => `
+        <label><input type="radio" name="q${qi}" value="${oi}"> <span>${String.fromCharCode(65 + oi)}. ${o}</span></label>`).join("")}
+    </div>
+    <div class="verdict"></div>`;
+  quizList.appendChild(div);
+});
+
+document.getElementById("btnGrade").addEventListener("click", () => {
+  let score = 0, answered = 0;
+  QUIZ.forEach((item, qi) => {
+    const sel = document.querySelector(`input[name="q${qi}"]:checked`);
+    const box = document.getElementById("q-" + qi);
+    const verdict = box.querySelector(".verdict");
+    box.classList.remove("correct", "wrong");
+    if (!sel) { verdict.textContent = ""; return; }
+    answered++;
+    if (+sel.value === item.a) {
+      score++;
+      box.classList.add("correct");
+      verdict.textContent = "✓ 回答正确";
+    } else {
+      box.classList.add("wrong");
+      verdict.textContent = `✗ 正确答案：${String.fromCharCode(65 + item.a)}. ${item.opts[item.a]}`;
+    }
+  });
+  if (answered === 0) {
+    document.getElementById("scoreLine").textContent = "请先作答再提交。";
+    return;
+  }
+  if (answered < QUIZ.length) {
+    document.getElementById("scoreLine").textContent = `已判分 ${answered} 题（还有 ${QUIZ.length - answered} 题未作答）：答对 ${score} 题`;
+  } else {
+    if (!state.quizBest || score > state.quizBest) {
+      state.quizBest = score;
+      saveState();
+    }
+    const msg = score >= 16 ? "，达标！可以进入实战项目。" : "，建议回到对应模块复习后再测一次。";
+    document.getElementById("scoreLine").textContent =
+      `得分：${score} / ${QUIZ.length}${msg}（历史最佳：${state.quizBest}）`;
+  }
+});
+
+document.getElementById("btnQuizReset").addEventListener("click", () => {
+  document.querySelectorAll("#quizList input").forEach((r) => { r.checked = false; });
+  document.querySelectorAll(".q").forEach((q) => {
+    q.classList.remove("correct", "wrong");
+    q.querySelector(".verdict").textContent = "";
+  });
+  document.getElementById("scoreLine").textContent = "";
+});
+
+refresh();
+</script>
+</body>
+</html>

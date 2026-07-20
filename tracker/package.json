@@ -1,0 +1,10 @@
+{
+  "name": "agent-learning-tracker",
+  "version": "1.0.0",
+  "description": "Agent 开发学习仪表盘 —— 纯 HTML+CSS+JS 单页应用，零依赖静态服务器",
+  "private": true,
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js"
+  }
+}
